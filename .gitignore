@@ -1,0 +1,46 @@
+# Archivos objeto y compilados intermedios (C y Ensamblador)
+*.o
+*.obj
+*.out
+*.elf
+*.ko
+*.sym
+*.map
+*.d
+*.lst
+
+# Binarios finales e imágenes de arranque (Bootloader / Kernel / ISO)
+*.bin
+*.img
+*.iso
+*.raw
+*.vdi
+*.vmdk
+*.qcow2
+
+# Carpetas habituales de compilación (por si tu Makefile las genera)
+build/
+bin/
+obj/
+out/
+dist/
+isodir/
+
+# Emuladores y depuradores (QEMU, Bochs, GDB)
+bochsout.txt
+bx_enh_dbg.ini
+*.lock
+.gdb_history
+vgcore.*
+
+# Entornos de desarrollo y editores (VS Code, Vim, etc.)
+.vscode/
+.idea/
+*.swp
+*.swo
+*~
+
+# Archivos del sistema operativo anfitrión (Linux, macOS, Windows)
+.DS_Store
+Thumbs.db
+desktop.ini
