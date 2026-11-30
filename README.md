@@ -49,6 +49,8 @@ El sistema se divide en dos capas fundamentales que operan directamente sobre el
 
 ## 4. Roadmap del Proyecto
 
-* [x] 
+* [] Configuración de entorno
+* [] Aprender C y Ensamblador
+* [] Entender cómo funciona un sistema operativo 
 
 ---
