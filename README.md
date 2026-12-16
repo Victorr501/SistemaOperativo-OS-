@@ -51,6 +51,17 @@ El sistema se divide en dos capas fundamentales que operan directamente sobre el
 
 * [x] Configuración de entorno
 * [ ] Aprender C y Ensamblador
-* [ ] Entender cómo funciona un sistema operativo 
+* [x] Entender cómo funciona un sistema operativo
+* [x] Crear arranque del sistema operativo
 
 ---
+
+## 5. Objetivos y versiones
+
+* [ ] Version 1.0
+   * [ ] Satlo a C (32 bits) + escribir en pantalla con colores
+      * [ ]
+   * [ ] Teclado completo + Shell con comandos en RAM(mkdir, touch, tree voláties)
+   * [ ] Paginación + kmalloc + Disco duro real (archivos persistentes)
+   * [ ] Driver de red + DHCP + ping a internet
+   * [ ] DNS + TCP/HTTP básico + Sistema completo integrado
