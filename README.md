@@ -51,6 +51,19 @@ El sistema se divide en dos capas fundamentales que operan directamente sobre el
 
 * [x] Configuración de entorno
 * [ ] Aprender C y Ensamblador
-* [ ] Entender cómo funciona un sistema operativo 
+* [x] Entender cómo funciona un sistema operativo
+* [x] Crear arranque del sistema operativo
 
 ---
+
+## 5. Objetivos y versiones
+
+* [ ] Version 1.0
+   * [ ] Satlo a C (32 bits) + escribir en pantalla con colores
+      * [ ] QEMU arranque sin reinicios en bucle (Triple Fault)
+      * [ ] Se limpie la pantalla de los mensajes de SeaBIOS
+      * [ ] Aparezca en la esquina superior izquierda el texto impreso desde C en 0xB8000 (y con el color que tú elijas), demostrando que ya estás en 32 bits y ejecutando tu kernel
+   * [ ] Teclado completo + Shell con comandos en RAM(mkdir, touch, tree voláties)
+   * [ ] Paginación + kmalloc + Disco duro real (archivos persistentes)
+   * [ ] Driver de red + DHCP + ping a internet
+   * [ ] DNS + TCP/HTTP básico + Sistema completo integrado
