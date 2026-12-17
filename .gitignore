@@ -8,6 +8,8 @@
 *.map
 *.d
 *.lst
+*.o
+*.bin
 
 # Binarios finales e imágenes de arranque (Bootloader / Kernel / ISO)
 *.bin
