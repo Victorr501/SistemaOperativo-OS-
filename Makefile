@@ -22,17 +22,18 @@ OBJ = $(C_SOURCES:.c=.o) $(ASM_SOURCES:.asm=.o)
 run: os-image.bin
 	$(QEMU) -drive format=raw,file=os-image.bin
 
-# Imagen final combinada
+# Imagen final combinada, rellena con ceros hasta completar el último sector
 os-image.bin: boot.bin kernel.bin
 	cat boot.bin kernel.bin > os-image.bin
+	truncate -s %512 os-image.bin
 
-# Ensamblar bootloader (512 bytes)
-boot.bin: $(BOOT_SRC)
-	$(ASM) -f bin $< -o $@
+# Ensamblar bootloader (512 bytes) indicándole cuántos sectores ocupa el kernel
+boot.bin: $(BOOT_SRC) kernel.bin
+	$(ASM) -f bin -DKERNEL_SECTORS=$$(( ($$(stat -c %s kernel.bin) + 511) / 512 )) $< -o $@
 
 # Enlazar kernel completo (kernel_entry.o SIEMPRE primero)
-kernel.bin: $(ENTRY_OBJ) $(OBJ)
-	$(LD) $(LDFLAGS) $^ -o $@
+kernel.bin: $(ENTRY_OBJ) $(OBJ) linker.ld
+	$(LD) $(LDFLAGS) $(filter %.o,$^) -o $@
 
 # Ensamblar archivos ASM del núcleo (kernel_entry, IDT/ISR en arch/, etc.)
 %.o: %.asm

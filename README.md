@@ -59,6 +59,7 @@ SistemaOperativo(OS)/
 ├── LICENSE
 ├── Makefile
 ├── README.md
+├── desarrollo.md              # Registro de lo implementado en cada versión
 └── linker.ld
 ```
 
@@ -80,6 +81,13 @@ SistemaOperativo(OS)/
       * [x] QEMU arranque sin reinicios en bucle (Triple Fault)
       * [x] Se limpie la pantalla de los mensajes de SeaBIOS
       * [x] Aparezca en la esquina superior izquierda el texto impreso desde C en 0xB8000 (y con el color que tú elijas), demostrando que ya estás en 32 bits y ejecutando tu kernel
+   * [x] Gestión de archivos
+      * [x] **Árbol jerárquico:** Directorio raíz (`/`) creado al inicio (`fs_init()`) mediante estructura hijo-hermano (*First-Child / Next-Sibling*) con puntero al padre (`parent`) y control de nombres duplicados.
+      * [x] **Almacenamiento seguro en `.bss`:** *Pool* estático privado (`FsNode node_pool[64]`) con control de límites (`64` nodos máx., `32` bytes por nombre, `256` bytes por archivo) y retorno seguro de errores sin desbordamientos de memoria.
+      * [x] **Operaciones CRUD (`fs.h`):**
+         * [x] **Creación y escritura:** `fs_mkdir()`, `fs_touch()`, `fs_write()`
+         * [x] **Lectura y navegación:** `fs_read()`, `fs_cd()` (soporta subcarpetas, `..` y `/`), `fs_ls()`, `fs_tree()`
+         * [x] **Eliminación:** `fs_rm()` (libera el nodo en el *pool*; solo borra directorios vacíos)
    * [ ] Teclado completo + Shell con comandos en RAM(mkdir, touch, tree voláties)
    * [ ] Paginación + kmalloc + Disco duro real (archivos persistentes)
    * [ ] Driver de red + DHCP + ping a internet

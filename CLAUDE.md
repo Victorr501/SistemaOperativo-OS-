@@ -16,6 +16,7 @@ cd '/mnt/d/Usuarios/victor/Proyectos/Programacion/SistemaOperativo(OS)'
 - `src/boot/kernel_entry.asm`: puente de ensamblador a `kernel_main`.
 - `src/kernel/kernel.c`: entrada del kernel en C y coordinador de inicialización.
 - `src/kernel/drivers/vga/`: salida de texto y colores en pantalla VGA (`vga.c`, `vga.h`).
+- `src/kernel/fs/`: sistema de archivos jerárquico en RAM (`fs.c`, `fs.h`).
 - `linker.ld`: disposición y dirección de enlace del kernel.
 - `Makefile`: compilación recursiva, creación de la imagen y ejecución en QEMU.
 
@@ -43,11 +44,30 @@ El sistema sigue una **arquitectura monolítica modular estructurada por capas**
 - **Comunicación mediante contratos (`.h`):** La interacción entre módulos se realiza únicamente a través de las funciones declaradas en sus archivos de cabecera (`.h`). Las funciones y variables internas de cada archivo `.c` deben mantenerse privadas con `static`.
 - **Coordinación centralizada:** `kernel_main()` actúa como punto de inicialización ordenado de las distintas capas del núcleo.
 
+## Planes por versión
+
+Todo plan de trabajo se guarda en `dev/vX.Y/implementacion.md`, en la carpeta de su versión (por ejemplo, `dev/v0.4/implementacion.md`). Usa la skill `planificar-version`, que contiene la plantilla y la lista de revisión.
+
+- **Al pedir un plan:** identifica la versión por lo que diga el usuario o por la rama actual; si no está clara, pregunta. Crea o actualiza el archivo sin perder lo ya completado. Si la herramienta obliga a escribir el plan en otra ubicación, cópialo a `dev/` en cuanto sea posible.
+- **Antes de presentarlo:** revisa que cubra todos los objetivos de la versión en `README.md`, respete las capas e incluya pasos y pruebas. No escribas código hasta que el usuario lo apruebe.
+- **Durante la implementación:** marca los pasos completados y refleja en el plan los cambios de diseño.
+- **Al terminar:** contrasta el plan con el código, marca solo lo comprobado y anota lo pendiente.
+
+## Registro de desarrollo
+
+`desarrollo.md`, en la raíz, recoge lo implementado en cada versión. Actualízalo **cada vez que termines una implementación**, después de verificarla y sin esperar a que el usuario lo pida:
+
+- Añade la información en el apartado de su versión (`## vX.Y — Título`), con la versión más reciente arriba. Si el apartado ya existe, complétalo sin borrar lo anterior.
+- Resume qué se ha implementado y en qué archivos.
+- Explica las soluciones no previstas que hayan surgido, cada una con un nombre claro y sus puntos **Problema**, **Solución** y **Límites**.
+- Registra solo lo implementado y comprobado. Los planes y las tareas pendientes van en `dev/vX.Y/implementacion.md`.
+
 ## Precauciones al trabajar
 
 - El kernel se compila en entorno `freestanding`: no presupongas que dispone de la biblioteca estándar del sistema anfitrión.
 - Mantén coherentes el código de arranque, el punto de entrada, el enlazador y la compilación. El bootloader se carga en `0x7C00`, el kernel en `0x10000`, la pila de 32 bits comienza en `0x90000` y el texto VGA usa `0xB8000`.
-- El bootloader lee actualmente **dos sectores** para el kernel. Si cambia su tamaño o su carga, comprueba que la imagen contiene todo el código necesario y que las direcciones siguen siendo correctas.
+- El bootloader carga el kernel **completo mediante LBA**: el `Makefile` calcula `KERNEL_SECTORS` a partir de `kernel.bin`. El kernel y su `.bss` no pueden pasar de `0x80000`; `linker.ld` hace fallar el enlazado si lo superan. Si cambias la carga, comprueba que la imagen y las direcciones siguen siendo correctas.
+- `kernel_entry.asm` pone a cero `.bss` antes de llamar a `kernel_main`. No elimines los símbolos `__bss_start` y `__bss_end` de `linker.ld`.
 - Respeta el estilo existente y explica los cambios de bajo nivel con claridad. Verifica los cambios con las herramientas disponibles e indica qué no se haya podido probar.
 - Usa el código y el `Makefile` como referencia para el estado actual; no presentes objetivos o funcionalidades no implementadas como si ya existieran.
 
@@ -57,6 +77,9 @@ El sistema sigue una **arquitectura monolítica modular estructurada por capas**
 SistemaOperativo(OS)/
 ├── .claude/                   # Configuración, agentes, hooks y skills de Claude
 ├── .opencode/                 # Configuración de agentes OpenCode
+├── dev/                       # Planes de implementación por versión
+│   └── vX.Y/
+│       └── implementacion.md
 ├── src/
 │   ├── boot/                  # Capa 0: Bootloader 16->32 bits (GDT, A20) y salto a C
 │   │   ├── boot.asm
@@ -79,5 +102,6 @@ SistemaOperativo(OS)/
 ├── LICENSE
 ├── Makefile
 ├── README.md
+├── desarrollo.md              # Registro de lo implementado en cada versión
 └── linker.ld
 ```
