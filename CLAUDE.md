@@ -2,7 +2,7 @@
 
 ## Contexto
 
-Este repositorio contiene un sistema operativo educativo desarrollado desde cero para x86. El arranque está escrito en ensamblador NASM y el kernel en C. La BIOS inicia el código en modo real de 16 bits; el kernel se ejecuta en modo protegido de 32 bits.
+Este repositorio contiene un sistema operativo educativo desarrollado desde cero para x86, orientado a computadoras personales. El arranque está escrito en ensamblador NASM y el kernel en C. La BIOS inicia el código en modo real de 16 bits; el kernel se ejecuta en modo protegido de 32 bits.
 
 El entorno de desarrollo habitual es Windows con WSL y Ubuntu. Desde WSL, la ruta del proyecto es:
 
@@ -14,10 +14,10 @@ cd '/mnt/d/Usuarios/victor/Proyectos/Programacion/SistemaOperativo(OS)'
 
 - `src/boot/boot.asm`: sector de arranque, carga del kernel y cambio a modo protegido.
 - `src/boot/kernel_entry.asm`: puente de ensamblador a `kernel_main`.
-- `src/kernel/kernel.c`: entrada del kernel en C.
-- `src/kernel/vga/`: salida de texto y colores en pantalla VGA.
+- `src/kernel/kernel.c`: entrada del kernel en C y coordinador de inicialización.
+- `src/kernel/drivers/vga/`: salida de texto y colores en pantalla VGA (`vga.c`, `vga.h`).
 - `linker.ld`: disposición y dirección de enlace del kernel.
-- `Makefile`: compilación, creación de la imagen y ejecución en QEMU.
+- `Makefile`: compilación recursiva, creación de la imagen y ejecución en QEMU.
 
 ## Compilación y ejecución
 
@@ -31,6 +31,18 @@ make clean         # Elimina los binarios y objetos generados.
 
 El objetivo predeterminado de `make` es `run`, por lo que también inicia QEMU. No uses `make clean` sin tener en cuenta que elimina los archivos generados existentes.
 
+## Arquitectura y reglas de capas
+
+El sistema sigue una **arquitectura monolítica modular estructurada por capas** (Anillo 0 en un único binario `kernel.bin`, con separación lógica estricta por carpetas):
+
+- **Flujo descendente obligatorio:** Las capas superiores solo pueden invocar funciones públicas de capas inferiores, nunca al revés (por ejemplo: `user` -> `syscall` -> `fs`/`net` -> `mm` / `drivers` -> `arch`).
+- **Encapsulamiento por recurso:** Cada carpeta es dueña exclusiva de su dominio de hardware o gestión. Ningún módulo externo debe manipular recursos que no le corresponden:
+  - Solo `drivers/vga/` escribe en la memoria de video `0xB8000`.
+  - Solo `drivers/disk/` o `drivers/keyboard/` acceden a sus puertos de E/S correspondientes.
+  - Solo `mm/` administra la memoria física, la paginación y las reservas dinámicas (`kmalloc`). Cualquier módulo (como `net/` o `fs/`) debe solicitar memoria mediante las funciones públicas de `mm/`.
+- **Comunicación mediante contratos (`.h`):** La interacción entre módulos se realiza únicamente a través de las funciones declaradas en sus archivos de cabecera (`.h`). Las funciones y variables internas de cada archivo `.c` deben mantenerse privadas con `static`.
+- **Coordinación centralizada:** `kernel_main()` actúa como punto de inicialización ordenado de las distintas capas del núcleo.
+
 ## Precauciones al trabajar
 
 - El kernel se compila en entorno `freestanding`: no presupongas que dispone de la biblioteca estándar del sistema anfitrión.
@@ -38,7 +50,6 @@ El objetivo predeterminado de `make` es `run`, por lo que también inicia QEMU. 
 - El bootloader lee actualmente **dos sectores** para el kernel. Si cambia su tamaño o su carga, comprueba que la imagen contiene todo el código necesario y que las direcciones siguen siendo correctas.
 - Respeta el estilo existente y explica los cambios de bajo nivel con claridad. Verifica los cambios con las herramientas disponibles e indica qué no se haya podido probar.
 - Usa el código y el `Makefile` como referencia para el estado actual; no presentes objetivos o funcionalidades no implementadas como si ya existieran.
-
 
 ## Estructura del proyecto
 
