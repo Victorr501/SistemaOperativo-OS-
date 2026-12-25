@@ -1,4 +1,4 @@
-#include "vga/vga.h"
+#include "drivers/vga/vga.h"
 
 void kernel_main(void) {
     vga_clear();

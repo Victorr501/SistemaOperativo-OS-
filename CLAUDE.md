@@ -38,3 +38,35 @@ El objetivo predeterminado de `make` es `run`, por lo que también inicia QEMU. 
 - El bootloader lee actualmente **dos sectores** para el kernel. Si cambia su tamaño o su carga, comprueba que la imagen contiene todo el código necesario y que las direcciones siguen siendo correctas.
 - Respeta el estilo existente y explica los cambios de bajo nivel con claridad. Verifica los cambios con las herramientas disponibles e indica qué no se haya podido probar.
 - Usa el código y el `Makefile` como referencia para el estado actual; no presentes objetivos o funcionalidades no implementadas como si ya existieran.
+
+
+## Estructura del proyecto
+
+```text
+SistemaOperativo(OS)/
+├── .claude/                   # Configuración, agentes, hooks y skills de Claude
+├── .opencode/                 # Configuración de agentes OpenCode
+├── src/
+│   ├── boot/                  # Capa 0: Bootloader 16->32 bits (GDT, A20) y salto a C
+│   │   ├── boot.asm
+│   │   └── kernel_entry.asm
+│   ├── kernel/                # Núcleo monolítico estructurado por capas (Anillo 0)
+│   │   ├── arch/              # Capa 1: CPU, interrupciones (IDT, ISR, IRQ) y puertos E/S
+│   │   ├── drivers/           # Capa 2: Controladores de hardware
+│   │   │   ├── disk/          #   Controlador de disco (ATA/IDE)
+│   │   │   ├── keyboard/      #   Controlador de teclado (PS/2)
+│   │   │   └── vga/           #   Controlador de pantalla VGA (vga.c, vga.h)
+│   │   ├── mm/                # Capa 3: Gestión de memoria (Paginación, kmalloc)
+│   │   ├── fs/                # Capa 4: Sistema de archivos (VFS, RAMFS, persistencia)
+│   │   ├── net/               # Capa 4: Pila de red (Ethernet, IP, DHCP, TCP/HTTP)
+│   │   ├── syscall/           # Capa 5: Interfaz de llamadas al sistema (Syscalls)
+│   │   └── kernel.c           # Punto de entrada en C y coordinador de inicialización
+│   └── user/                  # Capa 6: Espacio de usuario y shell (Anillo 3)
+├── .gitignore
+├── CLAUDE.md
+├── CONTRIBUTING.md
+├── LICENSE
+├── Makefile
+├── README.md
+└── linker.ld
+```
