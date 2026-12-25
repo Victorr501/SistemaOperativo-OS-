@@ -34,15 +34,32 @@ El sistema se divide en dos capas fundamentales que operan directamente sobre el
 ## 3. Estructura del Repositorio
 
 ```text
-.
+SistemaOperativo(OS)/
+├── .claude/                   # Configuración, agentes, hooks y skills de Claude
+├── .opencode/                 # Configuración de agentes OpenCode
 ├── src/
-│   ├── boot/                 # Código fuente en Ensamblador (Bootloader)
-│   └── kernel/               # Código fuente en C (Kernel y drivers)
-├── .gitignore                # Exclusión de binarios, objetos e imágenes ISO/IMG
-├── CONTRIBUTING.md           # Estándares de código (C/ASM), ABI y flujo Git
-├── LICENSE                   # Licencia del proyecto
-├── Makefile                  # Automatización de compilación y enlazado
-└── README.md                 # Documentación principal del proyecto
+│   ├── boot/                  # Capa 0: Bootloader 16->32 bits (GDT, A20) y salto a C
+│   │   ├── boot.asm
+│   │   └── kernel_entry.asm
+│   ├── kernel/                # Núcleo monolítico estructurado por capas (Anillo 0)
+│   │   ├── arch/              # Capa 1: CPU, interrupciones (IDT, ISR, IRQ) y puertos E/S
+│   │   ├── drivers/           # Capa 2: Controladores de hardware
+│   │   │   ├── disk/          #   Controlador de disco (ATA/IDE)
+│   │   │   ├── keyboard/      #   Controlador de teclado (PS/2)
+│   │   │   └── vga/           #   Controlador de pantalla VGA (vga.c, vga.h)
+│   │   ├── mm/                # Capa 3: Gestión de memoria (Paginación, kmalloc)
+│   │   ├── fs/                # Capa 4: Sistema de archivos (VFS, RAMFS, persistencia)
+│   │   ├── net/               # Capa 4: Pila de red (Ethernet, IP, DHCP, TCP/HTTP)
+│   │   ├── syscall/           # Capa 5: Interfaz de llamadas al sistema (Syscalls)
+│   │   └── kernel.c           # Punto de entrada en C y coordinador de inicialización
+│   └── user/                  # Capa 6: Espacio de usuario y shell (Anillo 3)
+├── .gitignore
+├── CLAUDE.md
+├── CONTRIBUTING.md
+├── LICENSE
+├── Makefile
+├── README.md
+└── linker.ld
 ```
 
 ---
