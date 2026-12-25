@@ -2,6 +2,12 @@
 [ORG 0x7C00]                        ; La Bios carga este sector en la dirección física 0x7C00
 
 KERNEL_OFFSET equ 0x10000
+MAX_BLOCK equ 64                    ; 64 sectores = 32 KiB: ningún bloque cruza un límite de 64 KiB
+
+; El Makefile calcula KERNEL_SECTORS a partir del tamaño real de kernel.bin
+%ifndef KERNEL_SECTORS
+    %error "Falta KERNEL_SECTORS: compila con make"
+%endif
 
 start:
     ; Inicializar registros de segmento a 0 para evitar direcciones basura
@@ -34,24 +40,82 @@ start:
     ; Far Jump: vacía la caché de instrucciones de 16 bits y salta a 32 bits
     jmp CODE_SEG:init_pm
 
+; Carga los KERNEL_SECTORS sectores del kernel en KERNEL_OFFSET mediante lectura LBA
 load_kernel:
-    mov ax, 0x1000
-    mov es, ax
-    xor bx, bx
-
-    mov ah, 0x02
-    mov al, 2
-    mov ch, 0x00
-    mov dh, 0x00
-    mov cl, 0x02
+    ; Comprobar que la BIOS admite las extensiones de disco (LBA)
+    mov ah, 0x41
+    mov bx, 0x55AA
     mov dl, [BOOT_DRIVE]
     int 0x13
-
     jc disk_error
-    ret 
+    cmp bx, 0xAA55
+    jne disk_error
+    test cl, 1                      ; Bit 0: admite el paquete de lectura (AH=0x42)
+    jz disk_error
 
+.next_block:
+    mov ax, [sectors_left]
+    test ax, ax
+    jz .done
+
+    ; Leer como máximo MAX_BLOCK sectores en cada llamada
+    cmp ax, MAX_BLOCK
+    jbe .read
+    mov ax, MAX_BLOCK
+.read:
+    mov [dap_count], ax
+    push ax                         ; La BIOS puede modificar dap_count
+
+    mov ah, 0x42
+    mov dl, [BOOT_DRIVE]
+    mov si, dap
+    int 0x13
+    pop ax                          ; POP no altera el flag de acarreo (CF)
+    jc disk_error
+
+    ; Avanzar al siguiente bloque
+    sub [sectors_left], ax
+    add [dap_lba], ax
+    shl ax, 5                       ; 1 sector = 512 bytes = 32 párrafos de 16 bytes
+    add [dap_segment], ax
+    jmp .next_block
+
+.done:
+    ret
+
+; Muestra un mensaje de error mediante la BIOS y detiene el arranque
 disk_error:
-    jmp $
+    cld
+    mov si, disk_error_msg
+.next_char:
+    lodsb
+    test al, al
+    jz .halt
+    mov ah, 0x0E
+    mov bx, 0x0007
+    int 0x10
+    jmp .next_char
+.halt:
+    cli
+    hlt
+    jmp .halt
+
+disk_error_msg db "Error al cargar el kernel", 0
+
+sectors_left dw KERNEL_SECTORS
+
+; Paquete de dirección de disco (DAP) que usa INT 0x13, AH=0x42
+align 4
+dap:
+    db 0x10                         ; Tamaño del paquete
+    db 0
+dap_count:
+    dw 0                            ; Sectores que se leen en este bloque
+    dw 0                            ; Desplazamiento de destino
+dap_segment:
+    dw KERNEL_OFFSET >> 4           ; Segmento de destino
+dap_lba:
+    dq 1                            ; Primer sector del kernel (el 0 es el bootloader)
 
 BOOT_DRIVE db 0
 
