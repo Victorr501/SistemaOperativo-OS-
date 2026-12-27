@@ -2,6 +2,61 @@
 
 Registro de lo implementado en cada versión y de las soluciones que hicieron falta por el camino. Se actualiza al terminar cada implementación, con la versión más reciente arriba.
 
+## v0.6 — Paginación + kmalloc + Disco persistente + Cimientos de multiprogramación
+
+### Qué se ha implementado
+
+- Segmentos y TSS (`src/kernel/arch/`): GDT propia del kernel con segmentos de anillo 3, TSS principal y una segunda TSS para el doble fallo. Los fallos de página y los dobles fallos muestran también `CR2`.
+- Memoria (`src/kernel/mm/`): marcos de 4 KiB según el mapa E820 que obtiene `boot.asm`, paginación con identity mapping de 4 MiB, y `kmalloc`, `kmalloc_aligned` y `kfree`.
+- Temporizador PIT a 100 Hz (`src/kernel/drivers/timer/`) y acceso al bus PCI (`src/kernel/drivers/pci/`).
+- Disco ATA (`src/kernel/drivers/disk/`): lectura y escritura con DMA e IRQ14, o con PIO si no hay DMA, siempre con un límite de tiempo.
+- Archivos persistentes (`src/kernel/fs/`): `diskfs.c` guarda superbloque, inodos y datos en `disk.img`. Las funciones de `fs.h` no cambian; se añaden `fs_sync()` y `fs_format()`, y desaparece el tipo `FsNode`. Admite 256 elementos y 4 KiB por archivo.
+- Shell (`src/user/shell/`): comandos `sync` y `format`, este último con confirmación.
+- Tareas (`src/kernel/proc/`): PCB, `switch_context()`, cambio cooperativo, bloqueo y paso a anillo 3. Todavía no las usa ningún programa.
+- `Makefile`: crea `disk.img` si no existe y la conecta como segundo disco.
+
+### Soluciones surgidas durante el desarrollo
+
+#### Doble fallo con pila propia
+
+**Archivos:** `src/kernel/arch/tss.c`, `src/kernel/arch/interrupts.c`, `src/kernel/mm/paging.c`
+
+- **Problema:** `esp0` solo se usa al pasar del anillo 3 al 0. Si se desborda la pila del kernel, la CPU no puede apilar ni el fallo de página ni el doble fallo, y se reinicia.
+- **Solución:** una página sin mapear bajo cada pila detecta el desbordamiento, y el vector 8 cambia a una tarea con su propia TSS y su propia pila.
+- **Límites:** se muestra el error, pero no se puede continuar. Un salto en la pila mayor de 4 KiB podría pasar por encima de la página de guarda.
+
+#### Edición de las tablas de páginas con la paginación activa
+
+**Archivos:** `src/kernel/mm/paging.c`
+
+- **Problema:** las tablas nuevas pueden estar en cualquier marco de la RAM, también fuera de los 4 MiB con identity mapping, donde el kernel no podría escribirlas.
+- **Solución:** la última entrada del directorio apunta al propio directorio. Así, todas las tablas aparecen a partir de `0xFFC00000`.
+- **Límites:** los últimos 4 MiB de direcciones virtuales quedan reservados.
+
+#### Direcciones físicas para el DMA
+
+**Archivos:** `src/kernel/drivers/disk/ata.c`, `src/kernel/mm/paging.c`
+
+- **Problema:** el controlador accede a la RAM sin pasar por la MMU, y un búfer de `kmalloc` puede ocupar marcos que no son contiguos.
+- **Solución:** cada entrada de la PRDT describe como máximo una página, con la dirección de `paging_virt_to_phys()`. Antes de transferir se comprueba que nada cruza un límite de 64 KiB.
+- **Límites:** los datos pasan por un búfer intermedio de 16 KiB, es decir, 32 sectores por orden.
+
+#### Escritura segura ante un corte
+
+**Archivos:** `src/kernel/fs/diskfs.c`
+
+- **Problema:** si el equipo se apaga mientras se sobrescribe un archivo, podría quedar mezclado el contenido antiguo con el nuevo.
+- **Solución:** el contenido nuevo se escribe en bloques libres y solo después se cambia el inodo. El mapa de bloques ocupados no se guarda en disco: se reconstruye al arrancar, por lo que no puede quedar incoherente.
+- **Límites:** sobrescribir un archivo necesita espacio libre para la versión nueva. Cada cambio vacía la caché del disco, más seguro pero más lento. Por eso `sync` no suele tener nada pendiente.
+
+#### Protección de discos con otros datos
+
+**Archivos:** `src/kernel/fs/fs.c`, `src/kernel/fs/diskfs.c`
+
+- **Problema:** formatear siempre que falte el número mágico borraría un disco con otro contenido.
+- **Solución:** solo se formatea automáticamente si el sector 0 está a cero. En otro caso, o si los inodos no son coherentes, se avisa y no se escribe nada hasta ejecutar `format`.
+- **Límites:** un disco con el sector 0 a cero y datos en otros sectores se considera nuevo. No hay reparación de discos dañados.
+
 ## v0.5 — Control del teclado + Shell en RAM + Buffering circular
 
 ### Qué se ha implementado

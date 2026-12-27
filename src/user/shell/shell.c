@@ -6,7 +6,7 @@
 
 #include <stddef.h>
 
-#define SHELL_MAX_LINE 320  // Cabe un write con el nombre y el contenido más largos
+#define SHELL_MAX_LINE 320  // Cabe un write con el nombre más largo y unos 280 caracteres
 #define SHELL_MAX_ARGV 3    // Comando y dos argumentos
 
 typedef struct {
@@ -45,6 +45,7 @@ static void print_path(uint8_t color) {
 }
 
 static void cmd_help(char *argv[]);
+static void read_line(char *line, int max_len);
 
 static void cmd_clear(char *argv[]) {
     (void)argv;
@@ -72,23 +73,23 @@ static void cmd_tree(char *argv[]) {
 }
 
 static void cmd_mkdir(char *argv[]) {
-    check(fs_mkdir(argv[1]), argv[0], "nombre no permitido, ya existe o no queda espacio");
+    check(fs_mkdir(argv[1]), argv[0], "nombre no permitido, ya existe, o falta espacio o disco");
 }
 
 static void cmd_touch(char *argv[]) {
-    check(fs_touch(argv[1]), argv[0], "nombre no permitido, ya existe o no queda espacio");
+    check(fs_touch(argv[1]), argv[0], "nombre no permitido, ya existe, o falta espacio o disco");
 }
 
 static void cmd_write(char *argv[]) {
-    check(fs_write(argv[1], argv[2]), argv[0], "el archivo no existe o el texto supera 256 bytes");
+    check(fs_write(argv[1], argv[2]), argv[0], "el archivo no existe, no queda espacio o falla el disco");
 }
 
 static void cmd_cat(char *argv[]) {
-    char content[FS_MAX_CONTENT + 1];
+    static char content[FS_MAX_CONTENT + 1];    // Demasiado grande para la pila
 
     int size = fs_read(argv[1], content, sizeof(content));
     if (size < 0) {
-        print_error(argv[0], "el archivo no existe");
+        print_error(argv[0], "el archivo no existe o no se puede leer");
         return;
     }
 
@@ -102,6 +103,31 @@ static void cmd_rm(char *argv[]) {
     check(fs_rm(argv[1]), argv[0], "no existe o es una carpeta con contenido");
 }
 
+static void cmd_sync(char *argv[]) {
+    if (fs_sync() == 0) {
+        print("Cambios guardados en el disco\n");
+    } else {
+        print_error(argv[0], "no hay disco montado o ha fallado");
+    }
+}
+
+static void cmd_format(char *argv[]) {
+    char answer[8];
+
+    print("Se borraran todos los archivos del disco. Escribe si para continuar: ");
+    read_line(answer, sizeof(answer));
+    if (strcmp(answer, "si") != 0) {
+        print("Cancelado: no se ha borrado nada\n");
+        return;
+    }
+
+    if (fs_format() == 0) {
+        print("Disco formateado\n");
+    } else {
+        print_error(argv[0], "no hay disco o ha fallado");
+    }
+}
+
 static const Command commands[] = {
     {"help",  "",                   "Muestra esta ayuda",                 0, 0, cmd_help},
     {"clear", "",                   "Limpia la pantalla",                 0, 0, cmd_clear},
@@ -113,7 +139,9 @@ static const Command commands[] = {
     {"touch", " <archivo>",         "Crea un archivo",                    1, 0, cmd_touch},
     {"write", " <archivo> <texto>", "Sustituye el contenido de un archivo", 2, 1, cmd_write},
     {"cat",   " <archivo>",         "Muestra el contenido de un archivo", 1, 0, cmd_cat},
-    {"rm",    " <nombre>",          "Borra un archivo o una carpeta vacia", 1, 0, cmd_rm}
+    {"rm",    " <nombre>",          "Borra un archivo o una carpeta vacia", 1, 0, cmd_rm},
+    {"sync",  "",                   "Asegura que todo esta guardado en el disco", 0, 0, cmd_sync},
+    {"format", "",                  "Borra todo el disco, tras pedir confirmacion", 0, 0, cmd_format}
 };
 
 #define COMMAND_COUNT ((int)(sizeof(commands) / sizeof(commands[0])))

@@ -8,6 +8,10 @@ QEMU = qemu-system-x86_64
 CFLAGS = -m32 -ffreestanding -fno-pie -Wall -Wextra -Werror -Isrc/kernel -Isrc -MMD -MP
 LDFLAGS = -m elf_i386 -T linker.ld --oformat binary
 
+# Disco de datos, separado de la imagen de arranque
+DISK_IMG = disk.img
+DISK_SIZE = 16M
+
 # Bootloader y punto de entrada
 BOOT_SRC = src/boot/boot.asm
 ENTRY_SRC = src/boot/kernel_entry.asm
@@ -20,8 +24,14 @@ ASM_SOURCES = $(shell find src/kernel -name '*.asm' 2>/dev/null)
 OBJ = $(C_SOURCES:.c=.o) $(ASM_SOURCES:.asm=.o)
 
 # Ejecutar en QEMU
-run: os-image.bin
-	$(QEMU) -drive format=raw,file=os-image.bin
+# index=0 es el disco de arranque e index=1, el de los archivos: el kernel solo escribe en el segundo
+run: os-image.bin $(DISK_IMG)
+	$(QEMU) -drive file=os-image.bin,format=raw,index=0,media=disk \
+	        -drive file=$(DISK_IMG),format=raw,index=1,media=disk
+
+# Disco persistente de los archivos. Solo se crea si no existe, y clean no lo borra
+$(DISK_IMG):
+	truncate -s $(DISK_SIZE) $@
 
 # Imagen final combinada, rellena con ceros hasta completar el último sector
 os-image.bin: boot.bin kernel.bin
