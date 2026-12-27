@@ -42,15 +42,18 @@ SistemaOperativo(OS)/
 │   │   ├── boot.asm
 │   │   └── kernel_entry.asm
 │   ├── kernel/                # Núcleo monolítico estructurado por capas (Anillo 0)
-│   │   ├── arch/              # Capa 1: CPU, interrupciones (IDT, ISR, IRQ) y puertos E/S
+│   │   ├── arch/              # Capa 1: CPU, GDT, TSS, interrupciones (IDT, ISR, IRQ) y puertos E/S
 │   │   ├── drivers/           # Capa 2: Controladores de hardware
-│   │   │   ├── disk/          #   Controlador de disco (ATA/IDE)
+│   │   │   ├── disk/          #   Controlador de disco (ATA/IDE, PIO y DMA)
 │   │   │   ├── keyboard/      #   Controlador de teclado (PS/2)
+│   │   │   ├── pci/           #   Bus PCI: búsqueda y configuración de dispositivos
+│   │   │   ├── timer/         #   Temporizador PIT (IRQ0)
 │   │   │   └── vga/           #   Controlador de pantalla VGA (vga.c, vga.h)
 │   │   ├── lib/               # Utilidades sin hardware (cadenas), para cualquier capa
-│   │   ├── mm/                # Capa 3: Gestión de memoria (Paginación, kmalloc)
-│   │   ├── fs/                # Capa 4: Sistema de archivos (VFS, RAMFS, persistencia)
+│   │   ├── mm/                # Capa 3: Gestión de memoria (PMM, paginación, kmalloc)
+│   │   ├── fs/                # Capa 4: Sistema de archivos persistente
 │   │   ├── net/               # Capa 4: Pila de red (Ethernet, IP, DHCP, TCP/HTTP)
+│   │   ├── proc/              # Capa 4: Tareas (PCB y cambio de contexto)
 │   │   ├── syscall/           # Capa 5: Interfaz de llamadas al sistema (Syscalls)
 │   │   └── kernel.c           # Punto de entrada en C y coordinador de inicialización
 │   └── user/                  # Capa 6: Espacio de usuario y shell (Anillo 3)
@@ -97,6 +100,12 @@ SistemaOperativo(OS)/
       * [x] **Shell (`src/user/shell/`):** lectura de línea con eco, separación de argumentos y utilidades de cadenas
          * [x] **Navegación y consulta:** `help`, `clear`, `ls`, `cd`, `pwd`, `tree`
          * [x] **Manipulación de archivos:** `mkdir`, `touch`, `write`, `cat`, `rm`
-   * [ ] Paginación + kmalloc + Disco duro real (archivos persistentes)
+   * [x] Paginación + kmalloc + Disco duro real (archivos persistentes)
+      * [x] **GDT ampliada + TSS (`arch/`):** segmentos de anillo 3 (`0x18`, `0x20`), TSS (`0x28`) y una segunda TSS (`0x30`) para que un doble fallo tenga pila propia. `#PF` y `#DF` muestran `CR2` y detienen el sistema
+      * [x] **Memoria (`mm/`):** mapa E820, marcos de 4 KB (`pmm`), paginación con página de guarda bajo la pila y `kmalloc` / `kfree` con alineación
+      * [x] **Drivers:** temporizador PIT (`timer/`), bus PCI (`pci/`) y disco ATA con LBA de 28 bits, IRQ14 y DMA (`disk/`)
+      * [x] **Archivos persistentes (`fs/`):** superbloque, tabla de inodos y bloques de datos en `disk.img`, con las mismas funciones de `fs.h`
+      * [x] **Shell:** comandos `sync` y `format`
+      * [x] **Cimientos de multiprogramación (`proc/`):** PCB, `switch_context()`, cambio cooperativo entre tareas y entrada en anillo 3
    * [ ] Driver de red + DHCP + ping a internet
    * [ ] DNS + TCP/HTTP básico + Sistema completo integrado

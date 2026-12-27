@@ -3,6 +3,7 @@
 [extern interrupt_dispatch]
 
 VECTOR_COUNT equ 48                 ; 32 excepciones + 16 IRQ, igual que en interrupts.c
+KERNEL_DATA  equ 0x10               ; Igual que en gdt.h
 
 section .text
 
@@ -31,13 +32,26 @@ isr_%1:
     %assign vector vector + 1
 %endrep
 
-; Los segmentos no cambian: el kernel solo usa el anillo 0
+; CS y SS los cambia la CPU; el resto puede traer los segmentos de un programa de anillo 3
 isr_common:
     pusha
+    push ds
+    push es
+    push fs
+    push gs
+    mov ax, KERNEL_DATA
+    mov ds, ax
+    mov es, ax
+    mov fs, ax
+    mov gs, ax
     cld                             ; El código en C da por hecho que DF = 0
     push esp                        ; Puntero al InterruptFrame
     call interrupt_dispatch
     add esp, 4
+    pop gs
+    pop fs
+    pop es
+    pop ds
     popa
     add esp, 8                      ; Descartar el vector y el código de error
     iret

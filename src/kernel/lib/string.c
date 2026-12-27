@@ -29,6 +29,27 @@ char *strcpy(char *dest, const char *src) {
     return dest;
 }
 
+void *memset(void *dest, int value, size_t count) {
+    unsigned char *bytes = dest;
+
+    for (size_t i = 0; i < count; i++) {
+        bytes[i] = (unsigned char)value;
+    }
+
+    return dest;
+}
+
+void *memcpy(void *dest, const void *src, size_t count) {
+    unsigned char *to = dest;
+    const unsigned char *from = src;
+
+    for (size_t i = 0; i < count; i++) {
+        to[i] = from[i];
+    }
+
+    return dest;
+}
+
 static int is_delimiter(char c, const char *delimiters) {
     for (size_t i = 0; delimiters[i] != '\0'; i++) {
         if (delimiters[i] == c) {

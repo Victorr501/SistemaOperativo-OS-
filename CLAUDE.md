@@ -15,11 +15,16 @@ cd '/mnt/d/Usuarios/victor/Proyectos/Programacion/SistemaOperativo(OS)'
 - `src/boot/boot.asm`: sector de arranque, carga del kernel y cambio a modo protegido.
 - `src/boot/kernel_entry.asm`: puente de ensamblador a `kernel_main`.
 - `src/kernel/kernel.c`: entrada del kernel en C y coordinador de inicialización.
-- `src/kernel/arch/`: puertos de E/S (`io.c`), IDT, PIC y registro de manejadores (`interrupts.c`), y manejadores base (`isr.asm`).
+- `src/kernel/arch/`: puertos de E/S (`io.c`), GDT (`gdt.c`, `gdt_flush.asm`), TSS y tarea del doble fallo (`tss.c`), IDT, PIC y registro de manejadores (`interrupts.c`), y manejadores base (`isr.asm`).
 - `src/kernel/drivers/vga/`: salida de texto, colores y cursor en pantalla VGA (`vga.c`, `vga.h`).
 - `src/kernel/drivers/keyboard/`: teclado PS/2 con distribución española y búfer circular (`keyboard.c`, `keyboard.h`).
-- `src/kernel/lib/`: utilidades de cadenas sin dependencias de hardware (`string.c`, `string.h`).
-- `src/kernel/fs/`: sistema de archivos jerárquico en RAM (`fs.c`, `fs.h`).
+- `src/kernel/drivers/timer/`: temporizador PIT a 100 Hz (`timer.c`, `timer.h`).
+- `src/kernel/drivers/pci/`: búsqueda y configuración de dispositivos PCI (`pci.c`, `pci.h`).
+- `src/kernel/drivers/disk/`: disco ATA del esclavo primario, con DMA o PIO (`ata.c`, `ata.h`).
+- `src/kernel/mm/`: marcos físicos (`pmm.c`), paginación (`paging.c`) y heap del kernel (`kheap.c`).
+- `src/kernel/proc/`: tareas del kernel con cambio cooperativo (`proc.c`, `switch.asm`).
+- `src/kernel/lib/`: utilidades de cadenas y memoria sin dependencias de hardware (`string.c`, `string.h`).
+- `src/kernel/fs/`: sistema de archivos persistente. `fs.h` es la interfaz pública, `fs.c` gestiona nombres y carpetas, y `diskfs.c`, el formato en disco.
 - `src/user/shell/`: intérprete de comandos (`shell.c`, `shell.h`). Por ahora se enlaza en `kernel.bin`, se ejecuta en anillo 0 y llama directamente a `fs`, porque aún no hay syscalls.
 - `linker.ld`: disposición y dirección de enlace del kernel.
 - `Makefile`: compilación recursiva, creación de la imagen y ejecución en QEMU.
@@ -31,8 +36,10 @@ Ejecuta estos comandos desde la raíz del proyecto en WSL. Se necesitan NASM, GC
 ```bash
 make os-image.bin  # Compila la imagen sin iniciar QEMU.
 make run           # Compila lo necesario e inicia QEMU.
-make clean         # Elimina los binarios y objetos generados.
+make clean         # Elimina los binarios y objetos generados. Conserva disk.img.
 ```
+
+`make run` crea `disk.img` (16 MiB) si no existe. Contiene los archivos del usuario del sistema operativo: no lo borres ni lo recrees sin permiso.
 
 El objetivo predeterminado de `make` es `run`, por lo que también inicia QEMU. No uses `make clean` sin tener en cuenta que elimina los archivos generados existentes.
 
@@ -72,7 +79,12 @@ Todo plan de trabajo se guarda en `dev/vX.Y/implementacion.md`, en la carpeta de
 - Mantén coherentes el código de arranque, el punto de entrada, el enlazador y la compilación. El bootloader se carga en `0x7C00`, el kernel en `0x10000`, la pila de 32 bits comienza en `0x90000` y el texto VGA usa `0xB8000`.
 - El bootloader carga el kernel **completo mediante LBA**: el `Makefile` calcula `KERNEL_SECTORS` a partir de `kernel.bin`. El kernel y su `.bss` no pueden pasar de `0x80000`; `linker.ld` hace fallar el enlazado si lo superan. Si cambias la carga, comprueba que la imagen y las direcciones siguen siendo correctas.
 - `kernel_entry.asm` pone a cero `.bss` antes de llamar a `kernel_main`. No elimines los símbolos `__bss_start` y `__bss_end` de `linker.ld`.
-- Las interrupciones usan la GDT que `boot.asm` deja en `0x7C00`: no sobrescribas esa zona. `InterruptFrame` (`interrupts.h`) debe coincidir con el orden en que apila `isr.asm`.
+- `gdt_init()` sustituye la GDT de `boot.asm`. Los selectores de `gdt.h` están repetidos en `gdt_flush.asm`, `isr.asm` y `switch.asm`: cámbialos a la vez. `InterruptFrame` (`interrupts.h`) debe coincidir con el orden en que apila `isr.asm`.
+- `boot.asm` deja el mapa de memoria E820 en `0x500`, y `pmm_init()` lo lee.
+- La página `0x80000` no está mapeada: es la guarda de la pila del kernel (`0x81000`–`0x90000`). Direcciones virtuales: heap en `0xD0000000`, pilas de las tareas en `0xE0000000` y tablas de páginas en `0xFFC00000`.
+- `kmalloc` devuelve direcciones virtuales. Para DMA, tradúcelas con `paging_virt_to_phys()`, página a página. No llames a `kmalloc` ni al disco desde una interrupción.
+- El disco de arranque es el maestro primario y `disk.img`, el esclavo. `ata.c` solo debe seleccionar el esclavo.
+- Si cambias `Inode` o `Superblock` (`diskfs`), aumenta `DISKFS_VERSION`: los discos existentes dejarían de ser compatibles.
 - `arch/` no puede llamar a los drivers: cada driver registra su manejador con `interrupts_register()` y activa su IRQ con `irq_unmask()`.
 - No des el mismo nombre a un `.c` y a un `.asm` de la misma carpeta: ambos generarían el mismo `.o`.
 - Respeta el estilo existente y explica los cambios de bajo nivel con claridad. Verifica los cambios con las herramientas disponibles e indica qué no se haya podido probar.
@@ -92,15 +104,18 @@ SistemaOperativo(OS)/
 │   │   ├── boot.asm
 │   │   └── kernel_entry.asm
 │   ├── kernel/                # Núcleo monolítico estructurado por capas (Anillo 0)
-│   │   ├── arch/              # Capa 1: CPU, interrupciones (IDT, ISR, IRQ) y puertos E/S
+│   │   ├── arch/              # Capa 1: CPU, GDT, TSS, interrupciones (IDT, ISR, IRQ) y puertos E/S
 │   │   ├── drivers/           # Capa 2: Controladores de hardware
-│   │   │   ├── disk/          #   Controlador de disco (ATA/IDE)
+│   │   │   ├── disk/          #   Controlador de disco (ATA/IDE, PIO y DMA)
 │   │   │   ├── keyboard/      #   Controlador de teclado (PS/2)
+│   │   │   ├── pci/           #   Bus PCI: búsqueda y configuración de dispositivos
+│   │   │   ├── timer/         #   Temporizador PIT (IRQ0)
 │   │   │   └── vga/           #   Controlador de pantalla VGA (vga.c, vga.h)
 │   │   ├── lib/               # Utilidades sin hardware (cadenas), para cualquier capa
-│   │   ├── mm/                # Capa 3: Gestión de memoria (Paginación, kmalloc)
-│   │   ├── fs/                # Capa 4: Sistema de archivos (VFS, RAMFS, persistencia)
+│   │   ├── mm/                # Capa 3: Gestión de memoria (PMM, paginación, kmalloc)
+│   │   ├── fs/                # Capa 4: Sistema de archivos persistente
 │   │   ├── net/               # Capa 4: Pila de red (Ethernet, IP, DHCP, TCP/HTTP)
+│   │   ├── proc/              # Capa 4: Tareas (PCB y cambio de contexto)
 │   │   ├── syscall/           # Capa 5: Interfaz de llamadas al sistema (Syscalls)
 │   │   └── kernel.c           # Punto de entrada en C y coordinador de inicialización
 │   └── user/                  # Capa 6: Espacio de usuario y shell (Anillo 3)

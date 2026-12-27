@@ -1,4 +1,5 @@
 #include "interrupts.h"
+#include "gdt.h"
 #include "io.h"
 
 #include <stddef.h>
@@ -6,8 +7,10 @@
 #define IDT_ENTRIES  256
 #define VECTOR_COUNT (EXCEPTION_COUNT + IRQ_COUNT)
 
-#define KERNEL_CODE_SELECTOR 0x08   // Segmento de código de la GDT que carga boot.asm
-#define INTERRUPT_GATE       0x8E   // Presente, anillo 0, puerta de interrupción de 32 bits
+#define INTERRUPT_GATE 0x8E     // Presente, anillo 0, puerta de interrupción de 32 bits
+#define TASK_GATE      0x85     // Presente, anillo 0, puerta de tarea
+
+#define EFLAGS_INTERRUPTS 0x200
 
 #define PIC1_COMMAND 0x20
 #define PIC1_DATA    0x21
@@ -36,16 +39,13 @@ typedef struct {
 // Direcciones de los manejadores base, definidas en isr.asm
 extern const uint32_t isr_table[VECTOR_COUNT];
 
-// La llama isr.asm; no forma parte de la interfaz pública
-void interrupt_dispatch(const InterruptFrame *frame);
-
 static IdtEntry idt[IDT_ENTRIES];   // Las entradas a cero están marcadas como no presentes
 static InterruptHandler handlers[VECTOR_COUNT];
 
 static void idt_init(void) {
     for (int i = 0; i < VECTOR_COUNT; i++) {
         idt[i].offset_low = (uint16_t)(isr_table[i] & 0xFFFF);
-        idt[i].selector = KERNEL_CODE_SELECTOR;
+        idt[i].selector = GDT_KERNEL_CODE;
         idt[i].zero = 0;
         idt[i].flags = INTERRUPT_GATE;
         idt[i].offset_high = (uint16_t)(isr_table[i] >> 16);
@@ -138,6 +138,14 @@ void interrupts_register(uint8_t vector, InterruptHandler handler) {
     }
 }
 
+void interrupts_set_task_gate(uint8_t vector, uint16_t tss_selector) {
+    idt[vector].offset_low = 0;     // La dirección de entrada está en la TSS
+    idt[vector].offset_high = 0;
+    idt[vector].selector = tss_selector;
+    idt[vector].zero = 0;
+    idt[vector].flags = TASK_GATE;
+}
+
 void irq_unmask(uint8_t irq) {
     if (irq >= IRQ_COUNT) {
         return;
@@ -156,6 +164,19 @@ void interrupts_enable(void) {
 
 void interrupts_disable(void) {
     __asm__ volatile("cli" : : : "memory");
+}
+
+int interrupts_save(void) {
+    uint32_t eflags;
+
+    __asm__ volatile("pushfl; popl %0; cli" : "=r"(eflags) : : "memory");
+    return (eflags & EFLAGS_INTERRUPTS) != 0;
+}
+
+void interrupts_restore(int were_enabled) {
+    if (were_enabled) {
+        interrupts_enable();
+    }
 }
 
 void interrupts_wait(void) {

@@ -1,4 +1,4 @@
-// Utilidades de cadenas. No dependen del hardware: puede usarlas cualquier capa.
+// Utilidades de cadenas y memoria. No dependen del hardware: puede usarlas cualquier capa.
 
 #ifndef STRING_H
 #define STRING_H
@@ -12,6 +12,11 @@ int strcmp(const char *a, const char *b);
 
 // dest debe tener sitio para src y su '\0'
 char *strcpy(char *dest, const char *src);
+
+void *memset(void *dest, int value, size_t count);
+
+// Las dos zonas no pueden solaparse
+void *memcpy(void *dest, const void *src, size_t count);
 
 // Separa str en fragmentos, modificándola. La primera llamada recibe la cadena y las
 // siguientes, NULL. Devuelve NULL cuando no quedan fragmentos. Con delimiters = ""

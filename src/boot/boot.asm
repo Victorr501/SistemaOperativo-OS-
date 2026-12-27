@@ -2,6 +2,10 @@
 [ORG 0x7C00]                        ; La Bios carga este sector en la dirección física 0x7C00
 
 KERNEL_OFFSET equ 0x10000
+MEMORY_MAP equ 0x500                ; Mapa de memoria para el PMM: número de entradas (4 bytes)
+MEMORY_MAP_ENTRIES equ 0x504        ; y las entradas E820, de 20 bytes cada una
+MEMORY_MAP_MAX equ 32
+SMAP equ 0x534D4150                 ; Firma "SMAP" que exige INT 0x15, EAX=0xE820
 MAX_BLOCK equ 64                    ; 64 sectores = 32 KiB: ningún bloque cruza un límite de 64 KiB
 
 ; El Makefile calcula KERNEL_SECTORS a partir del tamaño real de kernel.bin
@@ -19,6 +23,7 @@ start:
 
     mov [BOOT_DRIVE], dl
 
+    call detect_memory
     call load_kernel
 
     ; Desactivar insterrupciones antes de cambiar de modo
@@ -39,6 +44,29 @@ start:
 
     ; Far Jump: vacía la caché de instrucciones de 16 bits y salta a 32 bits
     jmp CODE_SEG:init_pm
+
+; Guarda en MEMORY_MAP qué zonas de RAM existen: en modo protegido ya no se puede
+; preguntar a la BIOS. Si no admite la llamada, el mapa queda con 0 entradas.
+detect_memory:
+    xor ebx, ebx                    ; 0 = empezar por la primera entrada
+    mov [MEMORY_MAP], ebx
+    mov di, MEMORY_MAP_ENTRIES
+.next_entry:
+    mov eax, 0xE820
+    mov edx, SMAP
+    mov ecx, 20
+    int 0x15
+    jc .done
+    cmp eax, SMAP
+    jne .done
+    inc word [MEMORY_MAP]
+    add di, 20
+    test ebx, ebx                   ; 0 = era la última entrada
+    jz .done
+    cmp word [MEMORY_MAP], MEMORY_MAP_MAX
+    jb .next_entry
+.done:
+    ret
 
 ; Carga los KERNEL_SECTORS sectores del kernel en KERNEL_OFFSET mediante lectura LBA
 load_kernel:
