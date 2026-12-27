@@ -11,8 +11,11 @@
 
 #define COLOR_WHITE_ON_BLACK 0x0F
 #define COLOR_GREEN_ON_BLACK 0x0A
+#define COLOR_RED_ON_BLACK   0x0C
 
 void vga_clear(void);
+
+// '\n' salta de línea y '\b' borra el carácter anterior
 void vga_put_char(char c, uint8_t color);
 void vga_print(const char *str, uint8_t color);
 

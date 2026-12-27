@@ -8,6 +8,7 @@
 #define FS_MAX_NODES   64   // Nodos simultáneos, incluida la raíz
 #define FS_MAX_NAME    32   // Bytes por nombre, incluido el '\0'
 #define FS_MAX_CONTENT 256  // Bytes por archivo
+#define FS_MAX_PATH    (FS_MAX_NODES * FS_MAX_NAME) // Cabe la ruta más profunda, con su '\0'
 
 typedef enum {
     FS_FILE,
@@ -40,6 +41,10 @@ int fs_read(const char *name, char *buffer, uint32_t max_len);
 
 // Admite el nombre de una subcarpeta, ".." (subir) y "/" (raíz)
 int fs_cd(const char *name);
+
+// Copia la ruta absoluta de la carpeta actual, terminada en '\0'.
+// Falla si no cabe; con FS_MAX_PATH bytes cabe siempre.
+int fs_pwd(char *buffer, uint32_t max_len);
 
 // Borra un archivo o una carpeta vacía
 int fs_rm(const char *name);

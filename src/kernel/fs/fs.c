@@ -1,5 +1,6 @@
 #include "fs.h"
 #include "drivers/vga/vga.h"
+#include "lib/string.h"
 
 #include <stddef.h>
 
@@ -224,6 +225,41 @@ int fs_cd(const char *name) {
     }
 
     current_dir = node;
+    return 0;
+}
+
+int fs_pwd(char *buffer, uint32_t max_len) {
+    uint32_t len = 0;
+
+    // Cada carpeta ocupa su nombre y la '/' que lo precede
+    for (const FsNode *node = current_dir; node != root; node = node->parent) {
+        len += strlen(node->name) + 1;
+    }
+
+    // La raíz es la única ruta que consiste solo en "/"
+    if (len == 0) {
+        len = 1;
+    }
+
+    if (buffer == NULL || max_len <= len) {
+        return -1;
+    }
+
+    buffer[0] = '/';
+    buffer[len] = '\0';
+
+    // Se sube desde la carpeta actual, así que la ruta se rellena de atrás hacia delante
+    for (const FsNode *node = current_dir; node != root; node = node->parent) {
+        uint32_t name_len = strlen(node->name);
+
+        len -= name_len;
+        for (uint32_t i = 0; i < name_len; i++) {
+            buffer[len + i] = node->name[i];
+        }
+        len--;
+        buffer[len] = '/';
+    }
+
     return 0;
 }
 

@@ -47,6 +47,7 @@ SistemaOperativo(OS)/
 │   │   │   ├── disk/          #   Controlador de disco (ATA/IDE)
 │   │   │   ├── keyboard/      #   Controlador de teclado (PS/2)
 │   │   │   └── vga/           #   Controlador de pantalla VGA (vga.c, vga.h)
+│   │   ├── lib/               # Utilidades sin hardware (cadenas), para cualquier capa
 │   │   ├── mm/                # Capa 3: Gestión de memoria (Paginación, kmalloc)
 │   │   ├── fs/                # Capa 4: Sistema de archivos (VFS, RAMFS, persistencia)
 │   │   ├── net/               # Capa 4: Pila de red (Ethernet, IP, DHCP, TCP/HTTP)
@@ -88,7 +89,14 @@ SistemaOperativo(OS)/
          * [x] **Creación y escritura:** `fs_mkdir()`, `fs_touch()`, `fs_write()`
          * [x] **Lectura y navegación:** `fs_read()`, `fs_cd()` (soporta subcarpetas, `..` y `/`), `fs_ls()`, `fs_tree()`
          * [x] **Eliminación:** `fs_rm()` (libera el nodo en el *pool*; solo borra directorios vacíos)
-   * [ ] Teclado completo + Shell con comandos en RAM(mkdir, touch, tree voláties)
+   * [x] Control del teclado + Shell en RAM + Buffering circular (*Ring Buffer*)
+      * [x] **Interrupciones de hardware (`arch/`):** puertos de E/S (`inb`, `outb`, `io_wait`), IDT de 256 entradas, manejadores base en `isr.asm` y PIC remapeado a los vectores 32–47. Una excepción muestra un aviso en lugar de reiniciar el equipo
+      * [x] **Teclado PS/2:** lectura por IRQ1, distribución española en ASCII, Shift, Bloq Mayús y AltGr
+      * [x] **Búfer circular en RAM:** 256 posiciones con `head` y `tail`; si se llena, descarta la tecla nueva
+      * [x] **VGA:** retroceso (`\b`) y cursor de hardware
+      * [x] **Shell (`src/user/shell/`):** lectura de línea con eco, separación de argumentos y utilidades de cadenas
+         * [x] **Navegación y consulta:** `help`, `clear`, `ls`, `cd`, `pwd`, `tree`
+         * [x] **Manipulación de archivos:** `mkdir`, `touch`, `write`, `cat`, `rm`
    * [ ] Paginación + kmalloc + Disco duro real (archivos persistentes)
    * [ ] Driver de red + DHCP + ping a internet
    * [ ] DNS + TCP/HTTP básico + Sistema completo integrado

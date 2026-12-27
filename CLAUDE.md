@@ -15,8 +15,12 @@ cd '/mnt/d/Usuarios/victor/Proyectos/Programacion/SistemaOperativo(OS)'
 - `src/boot/boot.asm`: sector de arranque, carga del kernel y cambio a modo protegido.
 - `src/boot/kernel_entry.asm`: puente de ensamblador a `kernel_main`.
 - `src/kernel/kernel.c`: entrada del kernel en C y coordinador de inicialización.
-- `src/kernel/drivers/vga/`: salida de texto y colores en pantalla VGA (`vga.c`, `vga.h`).
+- `src/kernel/arch/`: puertos de E/S (`io.c`), IDT, PIC y registro de manejadores (`interrupts.c`), y manejadores base (`isr.asm`).
+- `src/kernel/drivers/vga/`: salida de texto, colores y cursor en pantalla VGA (`vga.c`, `vga.h`).
+- `src/kernel/drivers/keyboard/`: teclado PS/2 con distribución española y búfer circular (`keyboard.c`, `keyboard.h`).
+- `src/kernel/lib/`: utilidades de cadenas sin dependencias de hardware (`string.c`, `string.h`).
 - `src/kernel/fs/`: sistema de archivos jerárquico en RAM (`fs.c`, `fs.h`).
+- `src/user/shell/`: intérprete de comandos (`shell.c`, `shell.h`). Por ahora se enlaza en `kernel.bin`, se ejecuta en anillo 0 y llama directamente a `fs`, porque aún no hay syscalls.
 - `linker.ld`: disposición y dirección de enlace del kernel.
 - `Makefile`: compilación recursiva, creación de la imagen y ejecución en QEMU.
 
@@ -68,6 +72,9 @@ Todo plan de trabajo se guarda en `dev/vX.Y/implementacion.md`, en la carpeta de
 - Mantén coherentes el código de arranque, el punto de entrada, el enlazador y la compilación. El bootloader se carga en `0x7C00`, el kernel en `0x10000`, la pila de 32 bits comienza en `0x90000` y el texto VGA usa `0xB8000`.
 - El bootloader carga el kernel **completo mediante LBA**: el `Makefile` calcula `KERNEL_SECTORS` a partir de `kernel.bin`. El kernel y su `.bss` no pueden pasar de `0x80000`; `linker.ld` hace fallar el enlazado si lo superan. Si cambias la carga, comprueba que la imagen y las direcciones siguen siendo correctas.
 - `kernel_entry.asm` pone a cero `.bss` antes de llamar a `kernel_main`. No elimines los símbolos `__bss_start` y `__bss_end` de `linker.ld`.
+- Las interrupciones usan la GDT que `boot.asm` deja en `0x7C00`: no sobrescribas esa zona. `InterruptFrame` (`interrupts.h`) debe coincidir con el orden en que apila `isr.asm`.
+- `arch/` no puede llamar a los drivers: cada driver registra su manejador con `interrupts_register()` y activa su IRQ con `irq_unmask()`.
+- No des el mismo nombre a un `.c` y a un `.asm` de la misma carpeta: ambos generarían el mismo `.o`.
 - Respeta el estilo existente y explica los cambios de bajo nivel con claridad. Verifica los cambios con las herramientas disponibles e indica qué no se haya podido probar.
 - Usa el código y el `Makefile` como referencia para el estado actual; no presentes objetivos o funcionalidades no implementadas como si ya existieran.
 
@@ -90,6 +97,7 @@ SistemaOperativo(OS)/
 │   │   │   ├── disk/          #   Controlador de disco (ATA/IDE)
 │   │   │   ├── keyboard/      #   Controlador de teclado (PS/2)
 │   │   │   └── vga/           #   Controlador de pantalla VGA (vga.c, vga.h)
+│   │   ├── lib/               # Utilidades sin hardware (cadenas), para cualquier capa
 │   │   ├── mm/                # Capa 3: Gestión de memoria (Paginación, kmalloc)
 │   │   ├── fs/                # Capa 4: Sistema de archivos (VFS, RAMFS, persistencia)
 │   │   ├── net/               # Capa 4: Pila de red (Ethernet, IP, DHCP, TCP/HTTP)
