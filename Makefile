@@ -3,8 +3,9 @@ CC = gcc
 LD = ld
 QEMU = qemu-system-x86_64
 
-# Flags de compilación bare-metal 32 bits (-Isrc/kernel permite rutas limpias en #include)
-CFLAGS = -m32 -ffreestanding -fno-pie -Wall -Wextra -Werror -Isrc/kernel
+# Flags de compilación bare-metal 32 bits (-I permite rutas limpias en #include)
+# -MMD -MP anotan en archivos .d de qué cabeceras depende cada objeto
+CFLAGS = -m32 -ffreestanding -fno-pie -Wall -Wextra -Werror -Isrc/kernel -Isrc -MMD -MP
 LDFLAGS = -m elf_i386 -T linker.ld --oformat binary
 
 # Bootloader y punto de entrada
@@ -43,7 +44,10 @@ kernel.bin: $(ENTRY_OBJ) $(OBJ) linker.ld
 %.o: %.c
 	$(CC) $(CFLAGS) -c $< -o $@
 
+# Recompilar los .c cuando cambie una cabecera que incluyan
+-include $(C_SOURCES:.c=.d)
+
 # Limpiar todos los binarios y objetos de todas las carpetas
 clean:
-	find src -name '*.o' -delete
+	find src -name '*.[od]' -delete
 	rm -f *.bin
